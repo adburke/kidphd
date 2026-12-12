@@ -1,0 +1,61 @@
+# Checks every push and pull request. Railway deploys a commit only after
+# this workflow passes on it ("Wait for CI" in each service's settings):
+# main deploys to staging, production deploys to production.
+# See docs/ops/railway.md.
+name: CI
+
+on:
+  push:
+    branches: [main, production]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: Go (vet, test, govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt on:"; echo "$unformatted"; exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -race ./...
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      - name: Build the container image
+        run: docker build --tag app:ci .
+
+  htmx:
+    name: htmx upgrade check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      # Scans the whole repository so templates are covered wherever they live.
+      # Exits non-zero when it finds htmx 2 habits; fix them, do not silence it.
+      - name: npx htmx.org@4.0.2 upgrade-check
+        run: npx --yes htmx.org@4.0.2 upgrade-check --no-color --ext .tmpl --ext .gohtml .
