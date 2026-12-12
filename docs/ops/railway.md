@@ -1,0 +1,69 @@
+# Railway setup
+
+How staging and production run on Railway, and the one-time setup for task 0-01. This file covers how to set things up; `docs/design.md` explains why.
+
+## How deploys work
+
+- One Railway project with two environments, `staging` and `production`. Each has its own `app` service and its own Postgres.
+- The `app` service builds from `Dockerfile` using `railway.json` (Dockerfile builder, health check on `GET /healthz`, restart on failure).
+- Deploys come from GitHub through Railway's autodeploy with **Wait for CI** on. Railway deploys a commit only after the `CI` workflow (`.github/workflows/ci.yml`) passes on it. If CI fails, Railway skips the deploy.
+  - `staging` tracks the `main` branch.
+  - `production` tracks the `production` branch. To release, fast-forward it to a commit that already passed on staging:
+    ```sh
+    git push origin <commit>:production
+    ```
+- No deploy tokens are stored in GitHub, and CI does not need the Railway CLI.
+
+## One-time setup
+
+### 1. GitHub
+
+1. Push this branch and merge it to `main`.
+2. Create the `production` branch from `main`: `git push origin main:production`.
+3. Protect `main` and `production`: require the `CI` checks to pass and block force pushes.
+
+### 2. Railway project and environments
+
+You need the Railway Pro plan, because volume backups require it.
+
+1. Create a project. Rename its default environment to `production`, then add a `staging` environment. Duplicating `production` is fine at this point.
+2. Make sure a project member has a GitHub account connected with access to `adburke/kidphd`. Autodeploy and Wait for CI need this.
+3. In each environment, set up the `app` service:
+   - Source: GitHub repo `adburke/kidphd`. Trigger branch: `main` for staging, `production` for production.
+   - Settings, Deploy: turn on **Wait for CI**.
+   - Settings, Networking: generate a domain for staging. Production's custom domain is set up in task R-02.
+   - Region: the US region shared by both services and both databases.
+4. In each environment, add a Postgres service in the same region. Give `app` a reference variable `DATABASE_URL=${{Postgres.DATABASE_URL}}`, which task 0-02 starts using. Use the private network URL so traffic stays off the public internet.
+
+### 3. Backups and point-in-time recovery (both environments)
+
+Railway does not back up Postgres by default. In each Postgres service, open the **Backups** tab and:
+
+1. **Volume backups:** turn on daily and weekly schedules, plus monthly for production.
+2. **Point-in-time recovery:** turn it on. Railway archives WAL continuously to a storage bucket with pgBackRest. It has no separate fee; you pay for the bucket's storage and egress. A PITR restore creates a new sibling Postgres service rather than overwriting the current one, so a restore also means repointing `app`'s `DATABASE_URL`.
+3. Note the WAL retention window you get for each environment.
+
+The first restore drill is part of task 0-07 (staging), and the production drill is part of R-02. Record each drill's date and result here.
+
+## Checking 0-01 is done
+
+- [ ] Merging to `main` runs CI and, once it passes, staging deploys and `GET /healthz` on the staging domain returns `ok`.
+- [ ] Pushing a commit to `production` deploys production the same way.
+- [ ] A commit with a failing check is skipped by Railway, not deployed.
+- [ ] Both Postgres services show volume backups scheduled and PITR on.
+
+## Environment variables
+
+Secrets live only in Railway variables, set separately for each environment. Never commit or log them.
+
+| Variable | Set by | Used from |
+| --- | --- | --- |
+| `PORT` | Railway | 0-01 |
+| `DATABASE_URL` | Reference to the environment's Postgres | 0-02 |
+
+Later tasks add the WorkOS, Mux, Stripe, Mailgun and R2 variables to this table.
+
+## Restore drills
+
+| Date | Environment | Method | Result |
+| --- | --- | --- | --- |
