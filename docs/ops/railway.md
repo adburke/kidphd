@@ -31,7 +31,8 @@ You need the Railway Pro plan, because volume backups require it.
 3. In each environment, set up the `app` service:
    - Source: GitHub repo `adburke/kidphd`. Trigger branch: `main` for staging, `production` for production.
    - Settings, Deploy: turn on **Wait for CI**.
-   - Settings, Networking: generate a domain for staging. Production's custom domain is set up in task R-02.
+   - Variables: set `PORT=8080`. The app listens on `$PORT`, and setting it here means the port doesn't depend on what Railway injects.
+   - Settings, Networking: generate a Railway domain in both environments, with target port `8080`. Don't point WorkOS, Stripe, Mux or Mailgun at production's generated domain. In task R-02, add production's custom domain and then remove its generated domain, so production answers on one hostname only.
    - Region: the US region shared by both services and both databases.
 4. In each environment, add a Postgres service in the same region. Give `app` a reference variable `DATABASE_URL=${{Postgres.DATABASE_URL}}`, which task 0-02 starts using. Use the private network URL so traffic stays off the public internet.
 
@@ -58,7 +59,7 @@ Secrets live only in Railway variables, set separately for each environment. Nev
 
 | Variable | Set by | Used from |
 | --- | --- | --- |
-| `PORT` | Railway | 0-01 |
+| `PORT` | Railway variable, set to `8080` in each environment | 0-01 |
 | `DATABASE_URL` | Reference to the environment's Postgres | 0-02 |
 
 Later tasks add the WorkOS, Mux, Stripe, Mailgun and R2 variables to this table.
