@@ -17,7 +17,7 @@ How to use it:
 - [x] **0-02** Migration runner and schema v1 (all 17 tables)
   - Tue Dec 15, 2026 to Wed Dec 16, 2026, 2 work days. Depends on 0-01.
   - Done when: Migrations apply cleanly to an empty database.
-- [ ] **0-03** Sessions table and middleware; SameSite=Lax cookie, cross-origin protection, HSTS
+- [x] **0-03** Sessions table and middleware; SameSite=Lax cookie, cross-origin protection, HSTS
   - Thu Dec 17, 2026, 1 work day. Depends on 0-02.
   - Done when: A cross-site POST is rejected on staging.
 - [ ] **0-04** WorkOS AuthKit sign-in, callback and two-step sign-out; MFA for staff
