@@ -39,6 +39,14 @@ go run ./cmd/app serve
 
 Check it with `curl localhost:8080/healthz`, which returns `ok`.
 
+### Sessions and cookies
+
+The session cookie is `__Host-session`: HttpOnly, Secure and SameSite=Lax. Browsers accept Secure cookies on `http://localhost` (Chrome and Firefox do; Safari does not), so develop sign-in in Chrome or Firefox at `http://localhost:8080`, not `127.0.0.1` or a LAN address.
+
+Every response sends HSTS. Browsers ignore it over plain HTTP, so it does not affect local work.
+
+Unsafe requests (POST, PUT, PATCH, DELETE) from another origin are rejected with 403 by Go's cross-origin protection. Requests from `curl` carry no browser headers and pass; to imitate a cross-site browser request, add `-H 'Sec-Fetch-Site: cross-site'`.
+
 ### Environment variables
 
 | Variable | Local value | Since |

@@ -1,14 +1,25 @@
-// Package web builds the app's HTTP handler. Routes are added here as tasks
-// land; sessions, cross-origin protection and HSTS arrive in task 0-03.
+// Package web builds the app's HTTP handler.
+//
+// Every request passes through, in order: security headers (HSTS), Go's
+// cross-origin protection, and the session middleware. Cross-origin
+// protection runs before the session lookup, so a rejected request costs no
+// database call.
 package web
 
-import "net/http"
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/adburke/kidphd/internal/session"
+)
 
 // NewHandler returns the app's root handler.
-func NewHandler() http.Handler {
+func NewHandler(sessions *session.Store, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
-	return mux
+
+	return securityHeaders(crossOriginProtection(logger).Handler(
+		withSession(sessions, logger, mux)))
 }
 
 // healthz is Railway's deploy health check. It reports that the process is
