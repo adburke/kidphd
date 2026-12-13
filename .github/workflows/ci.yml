@@ -21,6 +21,24 @@ jobs:
     name: Go (vet, test, govulncheck)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A throwaway Postgres for the migration and schema tests. Each test
+    # creates its own empty database on it.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

@@ -14,7 +14,7 @@ How to use it:
 - [x] **0-01** Repository, Go module and CI (go vet, tests, govulncheck, htmx upgrade-check lint); Railway staging and production with Postgres backups and point-in-time recovery
   - Mon Dec 14, 2026, 1 work day.
   - Done when: Both environments deploy from CI; backups and PITR switched on.
-- [ ] **0-02** Migration runner and schema v1 (all 17 tables)
+- [x] **0-02** Migration runner and schema v1 (all 17 tables)
   - Tue Dec 15, 2026 to Wed Dec 16, 2026, 2 work days. Depends on 0-01.
   - Done when: Migrations apply cleanly to an empty database.
 - [ ] **0-03** Sessions table and middleware; SameSite=Lax cookie, cross-origin protection, HSTS
