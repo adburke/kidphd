@@ -53,6 +53,41 @@ The first restore drill is part of task 0-07 (staging), and the production drill
 - [x] A commit with a failing check is skipped by Railway, not deployed.
 - [x] Both Postgres services show volume backups scheduled and PITR on.
 
+## Checking 0-03 is done
+
+Once the 0-03 commit is deployed to staging, set `STAGING` to the staging domain, for example `STAGING=https://app-staging.up.railway.app`, and run:
+
+```sh
+# Cross-site form POST and cross-site htmx POST: both must print 403.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Sec-Fetch-Site: cross-site' -H 'Origin: https://evil.example' -d a=1 "$STAGING/healthz"
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Sec-Fetch-Site: cross-site' -H 'Origin: https://evil.example' -H 'HX-Request: true' "$STAGING/healthz"
+
+# Same-origin POST gets past the check to the router, which answers 405.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Sec-Fetch-Site: same-origin' "$STAGING/healthz"
+
+# HSTS is on every response.
+curl -sI "$STAGING/healthz" | grep -i strict-transport-security
+
+# Plain HTTP must not serve the app (expect a redirect to https, or no answer).
+curl -sI "http://${STAGING#https://}/healthz" | head -1
+```
+
+Then check from a real browser. Save this as `xsite.html` anywhere outside the app, open it from disk (its origin is `null`, so it is cross-site), and submit. The page must show `Forbidden: cross-origin request`:
+
+```html
+<form method="post" action="https://app-staging.up.railway.app/healthz">
+  <input name="a" value="1"><button>Cross-site POST</button>
+</form>
+```
+
+Each rejection shows up in the staging logs as `cross-origin request rejected`.
+
+- [ ] Both curl POSTs print 403, and the same-origin POST prints 405.
+- [ ] HSTS header present; plain HTTP does not serve the app.
+- [ ] The browser form post is rejected with 403.
+
+The design's further checks, that a cross-site htmx request from a real page is rejected and that `HX-Redirect` after sign-in works, need sign-in and come with 0-04.
+
 ## Environment variables
 
 Secrets live only in Railway variables, set separately for each environment. Never commit or log them.

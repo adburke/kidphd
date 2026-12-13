@@ -19,6 +19,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/adburke/kidphd/internal/db"
+	"github.com/adburke/kidphd/internal/session"
 	"github.com/adburke/kidphd/internal/web"
 	"github.com/adburke/kidphd/migrations"
 )
@@ -74,7 +75,8 @@ func serve(ctx context.Context, getenv func(string) string, logger *slog.Logger,
 	if port == "" {
 		port = "8080"
 	}
-	return listenAndServe(ctx, web.NewHandler(), port, logger, ready)
+	handler := web.NewHandler(session.NewStore(pool), logger)
+	return listenAndServe(ctx, handler, port, logger, ready)
 }
 
 // listenAndServe serves handler on port until ctx is cancelled, then shuts

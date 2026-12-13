@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adburke/kidphd/internal/session"
 	"github.com/adburke/kidphd/internal/web"
 )
 
@@ -41,7 +42,9 @@ func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
 	// Port 0 picks a free port.
-	go func() { done <- listenAndServe(ctx, web.NewHandler(), "0", discard, ready) }()
+	go func() {
+		done <- listenAndServe(ctx, web.NewHandler(session.NewStore(nil), discard), "0", discard, ready)
+	}()
 
 	var addr string
 	select {
@@ -74,7 +77,7 @@ func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 }
 
 func TestListenAndServeFailsOnBadPort(t *testing.T) {
-	if err := listenAndServe(context.Background(), web.NewHandler(), "not-a-port", discard, nil); err == nil {
+	if err := listenAndServe(context.Background(), web.NewHandler(session.NewStore(nil), discard), "not-a-port", discard, nil); err == nil {
 		t.Fatal("want error for bad port, got nil")
 	}
 }
