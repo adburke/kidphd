@@ -18,13 +18,16 @@ import (
 	// minimal container image, which has no /usr/share/zoneinfo.
 	_ "time/tzdata"
 
+	"github.com/adburke/kidphd/internal/db"
 	"github.com/adburke/kidphd/internal/web"
+	"github.com/adburke/kidphd/migrations"
 )
 
 const usage = `usage: app <command>
 
 commands:
-  serve   run the web server (listens on $PORT, default 8080)`
+  serve   apply database migrations, then run the web server
+          (needs $DATABASE_URL; listens on $PORT, default 8080)`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -51,14 +54,34 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 	}
 }
 
+// serve connects to Postgres, applies any pending migrations, and then serves
+// HTTP. Migrating before listening means Railway's health check passes only
+// once the schema is current.
 func serve(ctx context.Context, getenv func(string) string, logger *slog.Logger, ready chan<- string) error {
+	pool, err := db.Open(ctx, getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	applied, err := db.Migrate(ctx, pool, migrations.FS)
+	if err != nil {
+		return err
+	}
+	logger.Info("migrations applied", "count", len(applied), "names", applied)
+
 	port := getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
+	return listenAndServe(ctx, web.NewHandler(), port, logger, ready)
+}
 
+// listenAndServe serves handler on port until ctx is cancelled, then shuts
+// down gracefully.
+func listenAndServe(ctx context.Context, handler http.Handler, port string, logger *slog.Logger, ready chan<- string) error {
 	srv := &http.Server{
-		Handler:           web.NewHandler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

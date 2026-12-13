@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/adburke/kidphd/internal/web"
 )
 
 var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -24,20 +26,22 @@ func TestRunRejectsMissingOrUnknownCommand(t *testing.T) {
 	}
 }
 
-func TestServeAnswersHealthCheckAndShutsDown(t *testing.T) {
+func TestServeFailsWithoutDatabaseURL(t *testing.T) {
+	env := func(string) string { return "" }
+	err := run(context.Background(), []string{"serve"}, env, discard, nil)
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Fatalf("got %v, want an error naming DATABASE_URL", err)
+	}
+}
+
+func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Port 0 picks a free port.
-	env := func(k string) string {
-		if k == "PORT" {
-			return "0"
-		}
-		return ""
-	}
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, []string{"serve"}, env, discard, ready) }()
+	// Port 0 picks a free port.
+	go func() { done <- listenAndServe(ctx, web.NewHandler(), "0", discard, ready) }()
 
 	var addr string
 	select {
@@ -69,14 +73,8 @@ func TestServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 	}
 }
 
-func TestServeFailsOnBadPort(t *testing.T) {
-	env := func(k string) string {
-		if k == "PORT" {
-			return "not-a-port"
-		}
-		return ""
-	}
-	if err := run(context.Background(), []string{"serve"}, env, discard, nil); err == nil {
+func TestListenAndServeFailsOnBadPort(t *testing.T) {
+	if err := listenAndServe(context.Background(), web.NewHandler(), "not-a-port", discard, nil); err == nil {
 		t.Fatal("want error for bad port, got nil")
 	}
 }
