@@ -82,9 +82,9 @@ Then check from a real browser. Save this as `xsite.html` anywhere outside the a
 
 Each rejection shows up in the staging logs as `cross-origin request rejected`.
 
-- [ ] Both curl POSTs print 403, and the same-origin POST prints 405.
-- [ ] HSTS header present; plain HTTP does not serve the app.
-- [ ] The browser form post is rejected with 403.
+- [x] Both curl POSTs print 403, and the same-origin POST prints 405.
+- [x] HSTS header present; plain HTTP does not serve the app. Railway's edge answers it with a 301 to the same `https://` URL.
+- [x] The browser form post is rejected with 403.
 
 The design's further checks, that a cross-site htmx request from a real page is rejected and that `HX-Redirect` after sign-in works, need sign-in and come with 0-04.
 
