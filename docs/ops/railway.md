@@ -48,10 +48,10 @@ The first restore drill is part of task 0-07 (staging), and the production drill
 
 ## Checking 0-01 is done
 
-- [ ] Merging to `main` runs CI and, once it passes, staging deploys and `GET /healthz` on the staging domain returns `ok`.
-- [ ] Pushing a commit to `production` deploys production the same way.
-- [ ] A commit with a failing check is skipped by Railway, not deployed.
-- [ ] Both Postgres services show volume backups scheduled and PITR on.
+- [x] Merging to `main` runs CI and, once it passes, staging deploys and `GET /healthz` on the staging domain returns `ok`.
+- [x] Pushing a commit to `production` deploys production the same way.
+- [x] A commit with a failing check is skipped by Railway, not deployed.
+- [x] Both Postgres services show volume backups scheduled and PITR on.
 
 ## Environment variables
 

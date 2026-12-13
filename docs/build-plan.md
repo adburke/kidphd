@@ -11,7 +11,7 @@ How to use it:
 
 ## Phase 0: Foundations (Dec 14 to Dec 27, 2026)
 
-- [ ] **0-01** Repository, Go module and CI (go vet, tests, govulncheck, htmx upgrade-check lint); Railway staging and production with Postgres backups and point-in-time recovery
+- [x] **0-01** Repository, Go module and CI (go vet, tests, govulncheck, htmx upgrade-check lint); Railway staging and production with Postgres backups and point-in-time recovery
   - Mon Dec 14, 2026, 1 work day.
   - Done when: Both environments deploy from CI; backups and PITR switched on.
 - [ ] **0-02** Migration runner and schema v1 (all 17 tables)
