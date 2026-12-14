@@ -88,6 +88,35 @@ Each rejection shows up in the staging logs as `cross-origin request rejected`.
 
 The design's further checks, that a cross-site htmx request from a real page is rejected and that `HX-Redirect` after sign-in works, need sign-in and come with 0-04.
 
+## WorkOS setup (task 0-04)
+
+WorkOS has a staging environment and a production environment. Railway staging uses WorkOS staging, and Railway production uses WorkOS production (set up in R-02). In the WorkOS dashboard, for the staging environment:
+
+1. **Authentication methods:** turn on Email + one-time code (Magic Auth), Google OAuth and Microsoft OAuth. Leave passwords off.
+2. **Redirects:** add `https://<staging domain>/auth/callback` as a redirect URI, plus `http://localhost:8080/auth/callback` for local work. Set the sign-out redirect to `https://<staging domain>/` (and `http://localhost:8080/`).
+3. **MFA for staff:** under Authentication, Features, Multi-factor auth, choose **Optional**, not Required, because Required would apply to every customer. Then create an organization named `Staff`, add and verify the company's email domain on it, and require MFA for it. The app gives a staff session only to `is_staff` users on `STAFF_EMAIL_DOMAIN` (see `docs/design.md`, "Sign-in").
+4. **API keys:** copy the client ID and an API key into the Railway variables below.
+
+Staff accounts are flagged by hand for now; the users admin (task 1-14) adds a screen for it. After a staff member has signed in once:
+
+```sql
+update users set is_staff = true where email = '<staff email>';
+```
+
+They then sign out and in again to get a staff session.
+
+## Checking 0-04 is done
+
+On staging, with the variables below set:
+
+- [ ] A customer address (for example a Gmail account) signs in by email code, then by Google, and both reach the same account: the home page shows the same email, and `select count(*) from users where email = '<address>'` returns 1.
+- [ ] A staff address on `STAFF_EMAIL_DOMAIN` is asked to set up and enter an authenticator code, and the home page then says "staff". The `sessions` row has `is_staff_session = true` and expires 12 hours after sign-in.
+- [ ] A staff-flagged account signing in with an address off that domain is not asked for MFA, and its home page does not say "staff".
+- [ ] Sign out returns to the home page signed out, its `sessions` row is gone, and selecting Sign in again asks for credentials instead of signing straight back in.
+- [ ] Cross-site checks deferred from 0-03: with a signed-in session, the `xsite.html` form above posting to `/signout` gets 403 and the session survives.
+
+`HX-Redirect` after sign-in is checked in 0-07, once the base layout loads htmx.
+
 ## Environment variables
 
 Secrets live only in Railway variables, set separately for each environment. Never commit or log them.
@@ -96,8 +125,12 @@ Secrets live only in Railway variables, set separately for each environment. Nev
 | --- | --- | --- |
 | `PORT` | Railway variable, set to `8080` in each environment | 0-01 |
 | `DATABASE_URL` | Reference to the environment's Postgres | 0-02 |
+| `APP_BASE_URL` | The environment's public origin, such as `https://app-staging.up.railway.app`, with no path. The WorkOS redirect URI and the return address after sign-out are built from it | 0-04 |
+| `WORKOS_CLIENT_ID` | WorkOS dashboard, API keys, for the matching WorkOS environment | 0-04 |
+| `WORKOS_API_KEY` | WorkOS dashboard, API keys. Secret | 0-04 |
+| `STAFF_EMAIL_DOMAIN` | The company's email domain, such as `example.com`, the one WorkOS requires MFA for | 0-04 |
 
-Later tasks add the WorkOS, Mux, Stripe, Mailgun and R2 variables to this table.
+Later tasks add the Mux, Stripe, Mailgun and R2 variables to this table. Set new variables in both environments before merging the task that needs them: the app refuses to start without them, so the deploy would fail its health check.
 
 ## Restore drills
 

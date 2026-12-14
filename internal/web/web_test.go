@@ -17,7 +17,7 @@ var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
 // database. It panics if a request reaches the store, which is how these
 // tests prove a request never got that far.
 func noDBHandler() http.Handler {
-	return NewHandler(session.NewStore(nil), discard)
+	return NewHandler(Deps{Sessions: session.NewStore(nil), Logger: discard})
 }
 
 // wellFormedToken has the shape of a real session token, so the store would

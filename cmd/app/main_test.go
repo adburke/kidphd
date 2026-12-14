@@ -35,6 +35,55 @@ func TestServeFailsWithoutDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestLoadConfig(t *testing.T) {
+	good := map[string]string{
+		"DATABASE_URL":       "postgres://localhost/x",
+		"APP_BASE_URL":       "https://app.example.com/",
+		"WORKOS_CLIENT_ID":   "client_123",
+		"WORKOS_API_KEY":     "sk_test_secret",
+		"STAFF_EMAIL_DOMAIN": "company.example",
+	}
+	with := func(k, v string) func(string) string {
+		return func(name string) string {
+			if name == k {
+				return v
+			}
+			return good[name]
+		}
+	}
+
+	cfg, err := loadConfig(with("", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.baseURL != "https://app.example.com" {
+		t.Errorf("baseURL = %q, want trailing slash trimmed", cfg.baseURL)
+	}
+	if _, err := loadConfig(with("APP_BASE_URL", "http://localhost:8080")); err != nil {
+		t.Errorf("localhost over http: %v", err)
+	}
+
+	_, err = loadConfig(func(string) string { return "" })
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL, APP_BASE_URL, WORKOS_CLIENT_ID, WORKOS_API_KEY, STAFF_EMAIL_DOMAIN") {
+		t.Errorf("all missing: got %v", err)
+	}
+
+	for _, bad := range []struct{ k, v string }{
+		{"APP_BASE_URL", "http://app.example.com"},
+		{"APP_BASE_URL", "https://app.example.com/path"},
+		{"APP_BASE_URL", "app.example.com"},
+		{"STAFF_EMAIL_DOMAIN", "@company.example"},
+		{"STAFF_EMAIL_DOMAIN", "localhost"},
+	} {
+		if _, err := loadConfig(with(bad.k, bad.v)); err == nil {
+			t.Errorf("%s=%q: want error", bad.k, bad.v)
+		}
+	}
+	if _, err := loadConfig(with("WORKOS_API_KEY", "")); err == nil || strings.Contains(err.Error(), "sk_test") {
+		t.Errorf("missing key: got %v", err)
+	}
+}
+
 func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -43,7 +92,7 @@ func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 	done := make(chan error, 1)
 	// Port 0 picks a free port.
 	go func() {
-		done <- listenAndServe(ctx, web.NewHandler(session.NewStore(nil), discard), "0", discard, ready)
+		done <- listenAndServe(ctx, web.NewHandler(web.Deps{Sessions: session.NewStore(nil), Logger: discard}), "0", discard, ready)
 	}()
 
 	var addr string
@@ -77,7 +126,7 @@ func TestListenAndServeAnswersHealthCheckAndShutsDown(t *testing.T) {
 }
 
 func TestListenAndServeFailsOnBadPort(t *testing.T) {
-	if err := listenAndServe(context.Background(), web.NewHandler(session.NewStore(nil), discard), "not-a-port", discard, nil); err == nil {
+	if err := listenAndServe(context.Background(), web.NewHandler(web.Deps{Sessions: session.NewStore(nil), Logger: discard}), "not-a-port", discard, nil); err == nil {
 		t.Fatal("want error for bad port, got nil")
 	}
 }

@@ -271,3 +271,21 @@ func TestDeleteEndsOnlyThatSession(t *testing.T) {
 		t.Errorf("second delete: %v", err)
 	}
 }
+
+func TestStaffNeedsStaffSessionAndFlag(t *testing.T) {
+	tests := []struct {
+		sess *Session
+		want bool
+	}{
+		{nil, false},
+		{&Session{}, false},
+		{&Session{IsStaff: true}, false},        // staff user, ordinary session (not via MFA domain)
+		{&Session{IsStaffSession: true}, false}, // staff flag removed since sign-in
+		{&Session{IsStaff: true, IsStaffSession: true}, true},
+	}
+	for _, tt := range tests {
+		if got := tt.sess.Staff(); got != tt.want {
+			t.Errorf("%+v.Staff() = %v, want %v", tt.sess, got, tt.want)
+		}
+	}
+}

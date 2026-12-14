@@ -63,13 +63,5 @@ func setSessionCookie(w http.ResponseWriter, token string, expires time.Time) {
 
 // clearSessionCookie tells the browser to drop the session cookie.
 func clearSessionCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
-	})
+	clearCookie(w, sessionCookie)
 }

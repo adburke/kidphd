@@ -51,6 +51,14 @@ type Session struct {
 	Refreshed bool
 }
 
+// Staff reports whether this session may use staff pages. Both must hold:
+// the session was started as a staff session (the user was staff and signed
+// in on the staff email domain, where WorkOS requires MFA), and the user is
+// still flagged as staff now, so removing the flag takes effect at once.
+func (s *Session) Staff() bool {
+	return s != nil && s.IsStaffSession && s.IsStaff
+}
+
 // Store reads and writes sessions.
 type Store struct {
 	pool *pgxpool.Pool

@@ -200,7 +200,7 @@ func TestFullHandlerLoadsSession(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
 	rec := httptest.NewRecorder()
-	NewHandler(f.store, discard).ServeHTTP(rec, r)
+	NewHandler(Deps{Sessions: f.store, Logger: discard}).ServeHTTP(rec, r)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}

@@ -34,8 +34,14 @@ The app applies any pending migrations when it starts, then serves on `$PORT`.
 ```sh
 DATABASE_URL='postgres://localhost:5432/kidphd_dev?sslmode=disable' \
 PORT=8080 \
+APP_BASE_URL=http://localhost:8080 \
+WORKOS_CLIENT_ID=client_... \
+WORKOS_API_KEY=sk_test_... \
+STAFF_EMAIL_DOMAIN=example.com \
 go run ./cmd/app serve
 ```
+
+The app refuses to start if any of these is missing, and names the missing ones. Use the WorkOS **staging** environment's keys, which accept `http://localhost:8080/auth/callback` as a redirect URI (see `docs/ops/railway.md`, "WorkOS setup").
 
 Check it with `curl localhost:8080/healthz`, which returns `ok`.
 
@@ -53,8 +59,12 @@ Unsafe requests (POST, PUT, PATCH, DELETE) from another origin are rejected with
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://localhost:5432/kidphd_dev?sslmode=disable` | 0-02 |
 | `PORT` | `8080` | 0-01 |
+| `APP_BASE_URL` | `http://localhost:8080` | 0-04 |
+| `WORKOS_CLIENT_ID` | WorkOS staging environment's client ID | 0-04 |
+| `WORKOS_API_KEY` | WorkOS staging environment's API key (`sk_test_...`) | 0-04 |
+| `STAFF_EMAIL_DOMAIN` | The company's email domain | 0-04 |
 
-Later tasks add the WorkOS, Mux, Stripe, Mailgun and R2 variables here, with test or sandbox values only. Never put production secrets in a local shell or file.
+Later tasks add the Mux, Stripe, Mailgun and R2 variables here, with test or sandbox values only. Never put production secrets in a local shell or file.
 
 ## Running the tests
 

@@ -343,7 +343,7 @@ Sign-in runs through WorkOS AuthKit, and after sign-in the app keeps its own ses
 - Email sign-in uses a 6-digit one-time code, not a password or a magic link. School mail scanners often open links before the recipient does, which uses up a magic link.
 - Google and Microsoft sign-in cover most school staff without SSO.
 - An account is identified by its verified email. Signing in by code, Google or Microsoft with the same verified email reaches the same account.
-- Staff accounts must use multi-factor authentication.
+- Staff accounts must use multi-factor authentication. AuthKit cannot require MFA for single users and its tokens do not record whether MFA was used, so MFA is set to Optional in WorkOS and required by policy for the company's email domain (`STAFF_EMAIL_DOMAIN`). The app starts a staff session only for a user flagged `is_staff` who signs in with an address on that domain. A staff-flagged user who signs in with any other address gets an ordinary session, and admin pages require a staff session.
 
 **Provider.** [WorkOS AuthKit](https://workos.com/pricing) runs sign-in: emailed codes, Google and Microsoft sign-in, and multi-factor authentication for staff. It is free up to 1 million users, and its flow is a redirect and a callback, which suits server-rendered pages. School SSO over SAML is a paid add-on, at $125 per connection, that can be switched on later.
 
