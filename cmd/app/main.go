@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,9 +20,11 @@ import (
 	// minimal container image, which has no /usr/share/zoneinfo.
 	_ "time/tzdata"
 
+	"github.com/adburke/kidphd/internal/auth"
 	"github.com/adburke/kidphd/internal/db"
 	"github.com/adburke/kidphd/internal/session"
 	"github.com/adburke/kidphd/internal/web"
+	"github.com/adburke/kidphd/internal/workos"
 	"github.com/adburke/kidphd/migrations"
 )
 
@@ -28,7 +32,9 @@ const usage = `usage: app <command>
 
 commands:
   serve   apply database migrations, then run the web server
-          (needs $DATABASE_URL; listens on $PORT, default 8080)`
+          (needs $DATABASE_URL, $APP_BASE_URL, $WORKOS_CLIENT_ID,
+          $WORKOS_API_KEY and $STAFF_EMAIL_DOMAIN; listens on $PORT,
+          default 8080)`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -59,7 +65,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 // HTTP. Migrating before listening means Railway's health check passes only
 // once the schema is current.
 func serve(ctx context.Context, getenv func(string) string, logger *slog.Logger, ready chan<- string) error {
-	pool, err := db.Open(ctx, getenv("DATABASE_URL"))
+	cfg, err := loadConfig(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := db.Open(ctx, cfg.databaseURL)
 	if err != nil {
 		return err
 	}
@@ -75,8 +85,60 @@ func serve(ctx context.Context, getenv func(string) string, logger *slog.Logger,
 	if port == "" {
 		port = "8080"
 	}
-	handler := web.NewHandler(session.NewStore(pool), logger)
+	handler := web.NewHandler(web.Deps{
+		Sessions: session.NewStore(pool),
+		Accounts: auth.NewAccounts(pool, cfg.staffEmailDomain),
+		WorkOS:   workos.New(cfg.workosClientID, cfg.workosAPIKey, workos.DefaultBaseURL),
+		BaseURL:  cfg.baseURL,
+		Logger:   logger,
+	})
 	return listenAndServe(ctx, handler, port, logger, ready)
+}
+
+// config is the server's settings, all from environment variables.
+type config struct {
+	databaseURL      string
+	baseURL          string
+	workosClientID   string
+	workosAPIKey     string
+	staffEmailDomain string
+}
+
+// loadConfig reads and checks the settings, naming every missing variable
+// at once. It never includes a value in an error, since some are secrets.
+func loadConfig(getenv func(string) string) (config, error) {
+	cfg := config{
+		databaseURL:      getenv("DATABASE_URL"),
+		baseURL:          strings.TrimRight(getenv("APP_BASE_URL"), "/"),
+		workosClientID:   getenv("WORKOS_CLIENT_ID"),
+		workosAPIKey:     getenv("WORKOS_API_KEY"),
+		staffEmailDomain: getenv("STAFF_EMAIL_DOMAIN"),
+	}
+	var missing []string
+	for _, v := range []struct{ name, value string }{
+		{"DATABASE_URL", cfg.databaseURL},
+		{"APP_BASE_URL", cfg.baseURL},
+		{"WORKOS_CLIENT_ID", cfg.workosClientID},
+		{"WORKOS_API_KEY", cfg.workosAPIKey},
+		{"STAFF_EMAIL_DOMAIN", cfg.staffEmailDomain},
+	} {
+		if v.value == "" {
+			missing = append(missing, v.name)
+		}
+	}
+	if len(missing) > 0 {
+		return config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))
+	}
+
+	u, err := url.Parse(cfg.baseURL)
+	local := err == nil && u.Scheme == "http" && u.Hostname() == "localhost"
+	if err != nil || (u.Scheme != "https" && !local) || u.Host == "" || u.Path != "" || u.RawQuery != "" {
+		return config{}, errors.New("APP_BASE_URL must be an origin such as https://app.example.com (http only for localhost)")
+	}
+	if strings.ContainsAny(cfg.staffEmailDomain, "@ ") || !strings.Contains(cfg.staffEmailDomain, ".") {
+		return config{}, errors.New("STAFF_EMAIL_DOMAIN must be a bare domain such as example.com")
+	}
+	return cfg, nil
 }
 
 // listenAndServe serves handler on port until ctx is cancelled, then shuts
