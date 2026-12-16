@@ -90,25 +90,13 @@ The design's further checks, that a cross-site htmx request from a real page is 
 
 ## WorkOS setup (task 0-04)
 
-WorkOS has a staging environment and a production environment. Railway staging uses WorkOS staging, and Railway production uses WorkOS production (set up in R-02). In the WorkOS dashboard, for the staging environment:
-
-1. **Authentication methods:** turn on Email + one-time code (Magic Auth), Google OAuth and Microsoft OAuth. Leave passwords off.
-2. **Redirects:** add `https://<staging domain>/auth/callback` as a redirect URI, plus `http://localhost:8080/auth/callback` for local work. Set the sign-out redirect to `https://<staging domain>/` (and `http://localhost:8080/`).
-3. **MFA for staff:** under Authentication, Features, Multi-factor auth, choose **Optional**, not Required, because Required would apply to every customer. Then create an organization named `Staff`, add and verify the company's email domain on it, and require MFA for it. The app gives a staff session only to `is_staff` users on `STAFF_EMAIL_DOMAIN` (see `docs/design.md`, "Sign-in").
-4. **API keys:** copy the client ID and an API key into the Railway variables below.
-
-Staff accounts are flagged by hand for now; the users admin (task 1-14) adds a screen for it. After a staff member has signed in once:
-
-```sql
-update users set is_staff = true where email = '<staff email>';
-```
-
-They then sign out and in again to get a staff session.
+Follow `docs/ops/workos.md`, Part 1, for the WorkOS dashboard. Set the four WorkOS variables below in Railway staging before the 0-04 commit deploys.
 
 ## Checking 0-04 is done
 
 On staging, with the variables below set:
 
+- [ ] A personal Microsoft account signs in and reaches the home page.
 - [ ] A customer address (for example a Gmail account) signs in by email code, then by Google, and both reach the same account: the home page shows the same email, and `select count(*) from users where email = '<address>'` returns 1.
 - [ ] A staff address on `STAFF_EMAIL_DOMAIN` is asked to set up and enter an authenticator code, and the home page then says "staff". The `sessions` row has `is_staff_session = true` and expires 12 hours after sign-in.
 - [ ] A staff-flagged account signing in with an address off that domain is not asked for MFA, and its home page does not say "staff".
